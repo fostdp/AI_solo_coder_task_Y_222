@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>古代冶铁炉温控制模拟</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>🏗️ 古代冶铁炉温控制模拟</h1>
+            <p>古代冶金框架：燃烧·还原·渗碳 — 调节木炭比例与鼓风量，对比八大冶铁遗址工艺</p>
+        </header>
+
+        <div class="main-content">
+            <div class="canvas-container">
+                <canvas id="furnaceCanvas" width="700" height="550"></canvas>
+                <div class="legend">
+                    <div class="legend-item">
+                        <div class="legend-color" style="background: #8B0000;"></div>
+                        <span>高温区 (1400+°C)</span>
+                    </div>
+                    <div class="legend-item">
+                        <div class="legend-color" style="background: #FF4500;"></div>
+                        <span>中温区 (1100-1400°C)</span>
+                    </div>
+                    <div class="legend-item">
+                        <div class="legend-color" style="background: #FFA500;"></div>
+                        <span>低温区 (800-1100°C)</span>
+                    </div>
+                    <div class="legend-item">
+                        <div class="legend-color" style="background: #FFD700;"></div>
+                        <span>铁水</span>
+                    </div>
+                    <div class="legend-item">
+                        <div class="legend-color" style="background: #4ecdc4;"></div>
+                        <span>温度场等值线</span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="control-panel">
+                <div class="control-group">
+                    <label>
+                        木炭比例: <span id="charcoalValue">0.30</span>
+                        <div class="slider-input-group">
+                            <input type="range" id="charcoalRatio" min="0.1" max="0.8" step="0.01" value="0.3">
+                            <input type="number" id="charcoalRatioInput" min="0.1" max="0.8" step="0.01" value="0.3">
+                        </div>
+                    </label>
+                    <div class="hint">最佳约0.3；>0.5透气性下降，高比例促渗碳</div>
+                </div>
+
+                <div class="control-group">
+                    <label>
+                        鼓风量: <span id="airFlowValue">50</span>
+                        <div class="slider-input-group">
+                            <input type="range" id="airFlow" min="10" max="100" step="1" value="50">
+                            <input type="number" id="airFlowInput" min="10" max="100" step="1" value="50">
+                        </div>
+                    </label>
+                    <div class="hint">增大→pO₂↑→燃烧加速，但过量风带走热量</div>
+                </div>
+
+                <div class="control-group">
+                    <label class="panel-subtitle">💨 鼓风参数详情</label>
+                    <div class="status-display compact">
+                        <div class="status-item small">
+                            <span class="label">标称pO₂:</span>
+                            <span id="oxygenPP" class="value">-- atm</span>
+                        </div>
+                        <div class="status-item small">
+                            <span class="label">有效pO₂:</span>
+                            <span id="pO2Effective" class="value">-- atm</span>
+                        </div>
+                        <div class="status-item small">
+                            <span class="label">透气性:</span>
+                            <span id="permeability" class="value">--</span>
+                        </div>
+                        <div class="status-item small">
+                            <span class="label">燃烧速率:</span>
+                            <span id="combustionRate" class="value">--</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="control-group">
+                    <label class="panel-subtitle">📊 实时冶炼状态</label>
+                    <div class="status-display compact">
+                        <div class="status-item small">
+                            <span class="label">炉温:</span>
+                            <span id="furnaceTemp" class="value temp">-- °C</span>
+                        </div>
+                        <div class="status-item small">
+                            <span class="label">生铁产量:</span>
+                            <span id="ironProduction" class="value production">-- kg/h</span>
+                        </div>
+                        <div class="status-item small">
+                            <span class="label">还原效率:</span>
+                            <span id="reductionEfficiency" class="value efficiency">-- %</span>
+                        </div>
+                        <div class="status-item small">
+                            <span class="label">含碳量:</span>
+                            <span id="carbonContent" class="value carbon">-- %C</span>
+                        </div>
+                        <div class="status-item small">
+                            <span class="label">渗碳速率:</span>
+                            <span id="carburizationRate" class="value">--</span>
+                        </div>
+                        <div class="status-item small">
+                            <span class="label">生铁等级:</span>
+                            <span id="ironGrade" class="value grade">--</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="button-group">
+                    <button id="saveParamBtn">💾 保存工艺参数</button>
+                    <button id="snapshotBtn">📸 拍摄冶炼快照</button>
+                    <button id="startSimBtn">▶️ 开始模拟</button>
+                    <button id="refreshCompareBtn">🔄 刷新遗址对比</button>
+                </div>
+
+                <div class="history-section">
+                    <h3>📋 工艺参数历史</h3>
+                    <div id="paramHistory" class="history-list"></div>
+                </div>
+
+                <div class="snapshot-section">
+                    <h3>📷 冶炼快照</h3>
+                    <div id="snapshotHistory" class="history-list"></div>
+                </div>
+            </div>
+        </div>
+
+        <div class="curve-section">
+            <div class="curve-header">
+                <h3>📈 炉温曲线分析（后端temp_curves时序数据）</h3>
+                <button id="refreshCurveBtn">🔄 刷新曲线</button>
+            </div>
+            <canvas id="curveCanvas" width="1100" height="300"></canvas>
+        </div>
+
+        <div class="sites-section">
+            <div class="curve-header">
+                <h3>🏛️ 古代冶铁遗址工艺对比</h3>
+                <button id="refreshSitesBtn">🔄 刷新对比</button>
+            </div>
+            <div id="sitesCompare" class="sites-compare-container">
+                <div class="sites-loading">加载遗址数据中...</div>
+            </div>
+        </div>
+    </div>
+
+    <div id="paramModal" class="modal">
+        <div class="modal-content">
+            <h3>保存工艺参数</h3>
+            <input type="text" id="paramName" placeholder="输入参数名称...">
+            <div class="modal-buttons">
+                <button id="confirmSave">确认保存</button>
+                <button id="cancelSave">取消</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="siteDetailModal" class="modal">
+        <div class="modal-content wide">
+            <h3 id="siteDetailTitle">遗址详情</h3>
+            <div id="siteDetailBody" class="site-detail-body"></div>
+            <div class="modal-buttons">
+                <button id="applySiteBtn">📋 应用此遗址参数</button>
+                <button id="closeSiteBtn">关闭</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="app.js"></script>
+</body>
+</html>
